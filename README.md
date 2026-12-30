@@ -1,7 +1,7 @@
 [![Logo](https://patx.gitman.io/wred/wred-logo.png)](https://harrisonerd.com/wred)
 
 [Wred](https://harrisonerd.com/wred) is a Python ASGI router for JSON APIs.
-It uses `orjson` to read and write JSON. Pronounced "red".
+It uses [meteorjson](https://pypi.org/project/meteorjson/) to read and write JSON. Pronounced "red".
 
 Handlers are async functions. They receive a request and return a JSON-serializable
 value, bytes, response tuple, or callable ASGI response. Routes support path parameters
@@ -11,7 +11,7 @@ content type, and headers; callable ASGI responses can handle streaming.
 
 Bring your own validation, authentication, and database libraries. Call them
 directly from your handlers and handle their errors there, or in middleware.
-Wred does not configure them for you or require particular libraries. `orjson`
+Wred does not configure them for you or require particular libraries. `meteorjson`
 is its only required dependency; you also need an ASGI server to run the app.
 
 Sessions, CORS, CSRF protection, and rate limiting need middleware or other
@@ -26,6 +26,18 @@ Install Wred from [PyPI](https://pypi.org/project/wred/). Requires Python 3.11 o
 ```bash
 pip install wred
 ```
+
+### Upgrading from 0.15
+
+Wred 0.16 uses `meteorjson` for request and response JSON. Wred no longer
+installs `orjson`. If a handler catches `orjson.JSONDecodeError`, switch to
+`json.JSONDecodeError` from the standard library. Catch `TypeError` for
+serialization errors. The request and response APIs are unchanged.
+
+Check extension version constraints before upgrading. Packages that require
+`wred<0.16` need a compatible release.
+
+### Run an app
 
 Save the following in `app.py`:
 
@@ -141,11 +153,11 @@ Wred handles return values in three ways:
 * A callable is awaited with `(scope, receive, send)` as an ASGI response.
 * A tuple sets the body, headers, and status: `(body, headers, status)`.
 * Any other value gets HTTP 200. Bytes are sent unchanged with
-  `application/octet-stream`; other values are serialized with `orjson.dumps`
+  `application/octet-stream`; other values are serialized with `meteorjson.dumps`
   and get `application/json`.
 
 Since Wred 0.13, both plain returns and tuple bodies accept any value supported
-by `orjson.dumps`, including strings, numbers, booleans, and `None`. Strings
+by `meteorjson.dumps`, including strings, numbers, booleans, and `None`. Strings
 become quoted JSON strings; use bytes for raw text. Returning `None`, including
 by falling off the end of a handler, sends JSON `null` with HTTP 200.
 
@@ -214,11 +226,11 @@ browser restrictions.
 Exceptions propagate to your ASGI server or middleware. Wred does not turn
 exceptions into responses.
 
-* Malformed JSON raises `orjson.JSONDecodeError`.
+* Malformed JSON raises `meteorjson.JSONDecodeError`.
 * Non-ASCII request header names raise `UnicodeDecodeError` when
   `request.headers` is accessed.
 * Client disconnects during body reads raise `ConnectionError`.
-* Bodies that `orjson.dumps` cannot serialize raise `orjson.JSONEncodeError`
+* Bodies that `meteorjson.dumps` cannot serialize raise `meteorjson.JSONEncodeError`
   (a `TypeError` subclass).
 * Response tuples with fewer or more than three items raise `ValueError`.
 * Non-ASCII response header names or values outside Latin-1 raise
@@ -231,13 +243,13 @@ Return response tuples for expected application errors. Catch parsing errors
 in your handler when you want a JSON 400 response:
 
 ```python
-import orjson
+import json
 
 @app.route('/items', methods=['POST'])
 async def create_item(request):
     try:
         data = await request.json()
-    except orjson.JSONDecodeError:
+    except json.JSONDecodeError:
         return {'error': 'Invalid JSON body'}, [('Content-Type', 'application/json')], 400
     if not isinstance(data, dict) or not data.get('title'):
         return {'error': 'A title is required'}, [('Content-Type', 'application/json')], 400

@@ -9,9 +9,10 @@
     :license: BSD-3-Clause, see LICENSE for more details.
 """
 
+import json
 import unittest
 
-import orjson
+import meteorjson
 
 from wred import App
 
@@ -150,7 +151,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
                 messages = await call_app(app, scope, receive)
                 self.assertEqual(messages[0]['status'], 200)
                 self.assertEqual(
-                    orjson.loads(messages[1]['body']),
+                    json.loads(messages[1]['body']),
                     {
                         'route': route,
                         'path': path,
@@ -211,7 +212,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
         async def input_data(request):
             try:
                 return await request.json()
-            except orjson.JSONDecodeError:
+            except json.JSONDecodeError:
                 return {'error': 'Invalid JSON body'}, [('Content-Type', 'application/json')], 400
 
         cases = [
@@ -219,6 +220,8 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
             ('GET', '/missing', b'', 404, b'{"error":"Not Found"}'),
             ('POST', '/input', b'{', 400, b'{"error":"Invalid JSON body"}'),
             ('POST', '/input', b'', 200, b'{}'),
+            ('POST', '/input', b'{"label":"\xc3\xa9"}', 200, b'{"label":"\xc3\xa9"}'),
+            ('POST', '/input', b'{"label":"\xff"}', 400, b'{"error":"Invalid JSON body"}'),
             ('GET', '/alice/missing', b'', 404, b'{"error":"Not Found"}'),
             ('DELETE', '/alice/created', b'', 404, b'{"error":"Not Found"}'),
         ]
@@ -259,7 +262,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
             return response
 
         cases = [
-            ('POST', '/input', b'{', b'', None, orjson.JSONDecodeError),
+            ('POST', '/input', b'{', b'', None, meteorjson.JSONDecodeError),
             ('GET', '/invalid', b'', b'', object(), TypeError),
             ('GET', '/invalid', b'', b'', (object(), [], 200), TypeError),
             ('GET', '/invalid', b'', b'', (b'bad', []), ValueError),
@@ -318,7 +321,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
         async def send(message):
             messages.append(message)
 
-        with self.assertRaises(orjson.JSONDecodeError):
+        with self.assertRaises(meteorjson.JSONDecodeError):
             await app(
                 {'type': 'http', 'path': '/stream', 'method': 'POST'},
                 receive,
@@ -439,7 +442,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
                     scope['query_string'] = query_string
                 messages = await call_app(app, scope, receive)
                 self.assertEqual(messages[0]['status'], status)
-                self.assertEqual(orjson.loads(messages[1]['body']), body)
+                self.assertEqual(json.loads(messages[1]['body']), body)
 
         async def receive():
             raise AssertionError('Unused query should not read the body')
@@ -455,7 +458,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
             receive,
         )
         self.assertEqual(messages[0]['status'], 200)
-        self.assertEqual(orjson.loads(messages[1]['body']), {'ok': True})
+        self.assertEqual(json.loads(messages[1]['body']), {'ok': True})
 
     async def test_headers_are_lazy_cached_and_replaceable(self):
         app = App()
@@ -497,7 +500,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
                 scope['path'] = '/headers'
                 messages = await call_app(app, scope, receive)
                 self.assertEqual(
-                    orjson.loads(messages[1]['body']),
+                    json.loads(messages[1]['body']),
                     {'replacement': 'works'},
                 )
 
@@ -555,7 +558,7 @@ class WredTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reads, 3)
         self.assertEqual(messages[0]['status'], 200)
         self.assertEqual(
-            orjson.loads(messages[1]['body']),
+            json.loads(messages[1]['body']),
             {
                 'raw': '{"name":"Alice"}',
                 'cached': '{"name":"Alice"}',

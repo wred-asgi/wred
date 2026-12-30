@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Harrison Erd", email = "harrisonerd@gmail.com" }]
-dependencies = ["orjson"]
+dependencies = ["meteorjson>=3.13.0,<4"]
 
 [project.optional-dependencies]
 server = ["weft-server"]

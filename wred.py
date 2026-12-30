@@ -3,12 +3,12 @@ Wred: An ultra micro ASGI API framework.
 Copyright (c) 2026, Harrison Erd.
 """
 __author__, __email__, __license__ = 'Harrison Erd', 'harrisonerd@gmail.com', 'BSD-3-Clause'
-__version__ = '0.15'
+__version__ = '0.16'
 from collections.abc import Awaitable, Callable
 from functools import cached_property
 from typing import Any
 from urllib.parse import parse_qsl
-import orjson
+import meteorjson
 
 class Request:
     """A request object encapsulating ASGI scope, receive, and send."""
@@ -49,7 +49,7 @@ class Request:
     async def json(self) -> Any:
         """Parse the request body as JSON."""
         body = await self.body()
-        return orjson.loads(body) if body else {}
+        return meteorjson.loads(body) if body else {}
 
 class App:
     """A minimal ASGI application framework."""
@@ -93,7 +93,7 @@ class App:
             content_type = b'application/octet-stream' if isinstance(response, bytes) else b'application/json'
             headers = [(b'content-type', content_type)]
         if not isinstance(response, bytes):
-            response = orjson.dumps(response)
+            response = meteorjson.dumps(response)
         await send({'type': 'http.response.start', 'status': status, 'headers': headers})
         await send({'type': 'http.response.body', 'body': response})
 
